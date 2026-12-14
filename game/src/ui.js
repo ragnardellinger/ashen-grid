@@ -1,8 +1,8 @@
 // Rendering: title, roster of 12, battle board + HUD, upgrades, endings.
 import { CLASSES, ABILITY_COUNT } from './data-classes.js';
 import { ENEMIES, BOSSES } from './data-enemies.js';
-import { MAPS, MAP_W, MAP_H } from './data-maps.js';
-import { icon, TERRAIN_ICON, STATUS_ICON } from './art.js';
+import { MAPS, MAP_W, MAP_H, TERRAIN } from './data-maps.js';
+import { icon, figure, terrainArt, STATUS_ICON } from './art.js';
 import { key, isBurning, living } from './board.js';
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -19,6 +19,8 @@ export function titleScreen() {
   return `<div class="screen"><div class="hero">
     <h1>ASHEN GRID</h1>
     <div class="hook">The board <em>burns one row every round.</em> Advance, flank, and finish the fight before the fire finishes it for you.</div>
+    <div class="heroline">${CLASSES.slice(0,5).map((c) => figure(c.icon, c.color, 'player')).join('')}
+      <span class="vs">VS</span>${BOSSES.map((b) => figure(b.icon, b.color, 'enemy', true)).join('')}</div>
     ${countsBar()}
     <p style="color:var(--dim);margin-top:10px">Squad tactics with cover, elevation, overwatch, marks that detonate, shoves into flames — and a battlefield that shrinks under your feet.</p>
   </div>
@@ -34,27 +36,55 @@ export function rosterScreen(picked) {
     <button class="bigbtn" data-act="start-campaign" ${picked.length === 5 ? '' : 'disabled'}>DEPLOY (${picked.length}/5) →</button></div>
   <div class="rostergrid">${CLASSES.map((c) => `
     <button class="cls ${picked.includes(c.id) ? 'picked' : ''}" data-act="pick" data-id="${c.id}">
-      <div class="head"><div class="portrait" style="background:${c.color}33;border:2px solid ${c.color}">${icon(c.icon, 26, c.color)}</div>
-      <div><b>${c.name}</b><div class="stats">HP ${c.hp} · Move ${c.move} · Aim ${c.aim} · Range ${c.range} · Dmg ${c.dmg} · Speed ${c.speed}</div></div>
-      ${picked.includes(c.id) ? '<span style="margin-left:auto;color:var(--gold);font-weight:900">✓ IN SQUAD</span>' : ''}</div>
+      <div class="stage" style="--c:${c.color}"><span class="stageghost">${icon(c.icon, 84, c.color)}</span>${figure(c.icon, c.color, 'player')}
+        <span class="stageicon">${icon(c.icon, 17, c.color)}</span></div>
+      <div class="clsbody">
+      <div class="head"><div><b>${c.name}</b><div class="stats">HP ${c.hp} · Move ${c.move} · Aim ${c.aim} · Range ${c.range} · Dmg ${c.dmg} · Speed ${c.speed}</div></div>
+      ${picked.includes(c.id) ? '<span class="insquad">✓ IN<br>SQUAD</span>' : ''}</div>
       <div class="blurb">${c.blurb}</div>
       <ul>${c.abilities.map((a) => `<li><b>${a.name}</b> — ${a.desc} <span style="opacity:.7">(cd ${a.cd})</span></li>`).join('')}</ul>
+      </div>
     </button>`).join('')}</div></div>`;
 }
 function unitToken(st, u, ui) {
   const statuses = Object.keys(u.status).map((s) =>
     `<span title="${s}">${icon(STATUS_ICON[s] || 'eye', 11, '#ffd94d')}</span>`).join('');
-  return `<div class="unit ${u.side} ${ui.activeId === u.id ? 'active' : ''} ${ui.targetable.has(u.id) ? 'targetable' : ''}"
-    style="background:linear-gradient(180deg,${u.color}cc,${u.color}66)" title="${esc(u.name)} HP ${u.hp}/${u.maxHp}">
+  const cover = (TERRAIN[st.grid[u.y][u.x]] || {}).cover || 0;
+  const aimed = ui.preview && ui.preview.tx === u.x && ui.preview.ty === u.y;
+  return `<div class="unit ${u.side} ${u.boss ? 'bossunit' : ''} ${u.core ? 'coreunit' : ''} ${ui.activeId === u.id ? 'active' : ''} ${ui.targetable.has(u.id) ? 'targetable' : ''} ${aimed ? 'aimed' : ''}"
+    title="${esc(u.name)} HP ${u.hp}/${u.maxHp}${cover > 0 ? ` · cover ${cover}` : ''}">
+    ${ui.activeId === u.id ? '<span class="selring"></span>' : ''}
+    ${figure(u.icon, u.color, u.side, u.boss)}
     ${u.shield > 0 ? `<span class="shieldpip">⛨${u.shield}</span>` : ''}
+    ${cover > 0 && !u.core ? `<span class="coverpip" title="cover">${icon('shield', 10, '#bdeaff')}${cover}</span>` : ''}
     <span class="statuses">${statuses}</span>
-    ${icon(u.icon, u.boss ? 34 : 26, '#1a0f08')}
-    <span class="hpnum">${u.hp}</span>
-    <div class="hpbar"><i style="width:${Math.max(0, u.hp / u.maxHp * 100)}%"></i></div>
-    <span class="appips">${[0,1].map((i) => `<i class="${u.ap > i ? '' : 'off'}"></i>`).join('')}</span>
-    ${u.boss ? '<span class="bossmark">BOSS</span>' : ''}
-    ${u.overwatch ? '<span class="bossmark" style="background:#1d4a6a;bottom:auto;top:-5px">OVERWATCH</span>' : ''}
+    <div class="hpbar"><i style="width:${Math.max(0, u.hp / u.maxHp * 100)}%"></i><b>${u.hp}</b></div>
+    ${u.core ? '' : `<span class="appips">${[0,1].map((i) => `<i class="${u.ap > i ? '' : 'off'}"></i>`).join('')}</span>`}
+    ${u.boss ? '<span class="bossmark">★ BOSS</span>' : ''}
+    ${u.overwatch ? '<span class="owmark">◎ OVERWATCH</span>' : ''}
   </div>`;
+}
+// Aim line + reticle from the active unit to the previewed target, and the
+// movement path being hovered: drawn over the board, never hiding it.
+function boardOverlay(ui) {
+  let s = '';
+  if (ui.path && ui.path.length > 1) {
+    const pts = ui.path.map((p) => `${p.x + .5},${p.y + .5}`).join(' ');
+    s += `<polyline points="${pts}" fill="none" stroke="#0b2a3a" stroke-width=".17" stroke-linejoin="round" stroke-linecap="round"/>
+      <polyline points="${pts}" fill="none" stroke="#7fe3ff" stroke-width=".09" stroke-dasharray=".16 .1" stroke-linejoin="round" stroke-linecap="round"/>
+      ${ui.path.slice(1, -1).map((p) => `<circle cx="${p.x + .5}" cy="${p.y + .5}" r=".075" fill="#bdeaff"/>`).join('')}
+      <circle cx="${ui.path.at(-1).x + .5}" cy="${ui.path.at(-1).y + .5}" r=".17" fill="none" stroke="#7fe3ff" stroke-width=".07"/>
+      <circle cx="${ui.path.at(-1).x + .5}" cy="${ui.path.at(-1).y + .5}" r=".07" fill="#fff"/>`;
+  }
+  if (ui.preview && ui.preview.tx !== undefined) {
+    const { ax, ay, tx, ty } = ui.preview;
+    s += `<line x1="${ax + .5}" y1="${ay + .42}" x2="${tx + .5}" y2="${ty + .42}" stroke="#2a0808" stroke-width=".11"/>
+      <line x1="${ax + .5}" y1="${ay + .42}" x2="${tx + .5}" y2="${ty + .42}" stroke="#ffd94d" stroke-width=".055" stroke-dasharray=".14 .09"/>
+      <g stroke="#ff4a4a" stroke-width=".07" fill="none">
+        <circle cx="${tx + .5}" cy="${ty + .42}" r=".34"/>
+        <path d="M${tx + .5} ${ty - .02}v.2M${tx + .5} ${ty + .66}v.2M${tx + .06} ${ty + .42}h.2M${tx + .74} ${ty + .42}h.2"/></g>`;
+  }
+  return s ? `<svg class="aimline" viewBox="0 0 12 9" preserveAspectRatio="none">${s}</svg>` : '';
 }
 export function battleScreen(st, ui) {
   const active = st.units.find((u) => u.id === ui.activeId);
@@ -65,17 +95,16 @@ export function battleScreen(st, ui) {
     const ch = st.grid[y][x], k = key(x, y);
     const u = st.units.find((uu) => uu.hp > 0 && uu.x === x && uu.y === y);
     const turret = st.turrets.find((t) => t.x === x && t.y === y);
-    const cls = ['tile', ch === '.' ? '' : ch,
-      isBurning(st, x, y) ? 'fire' : '',
-      y === st.burnRow ? 'warnrow' : '',
-      ui.reach.has(k) ? 'reach' : '',
-      ui.rangeTiles.has(k) ? 'range' : ''].join(' ');
-    tiles += `<div class="${cls}" data-act="tile" data-x="${x}" data-y="${y}">
-      ${TERRAIN_ICON[ch] ? `<span class="terr">${icon(TERRAIN_ICON[ch], 30, '#00000088')}</span>` : ''}
-      ${st.walls.has(k) ? `<span class="terr">${icon('wall', 34, '#d8c8b0')}</span>` : ''}
+    const burning = isBurning(st, x, y) && ch !== 'L';
+    const cls = ['tile', u && u.boss ? 'hasboss' : '', ui.activeId === u?.id ? 'hasactive' : ''].join(' ');
+    tiles += `<div class="${cls}" data-act="tile" data-x="${x}" data-y="${y}" title="${(TERRAIN[ch] || {}).name || ''}">
+      ${terrainArt(st.walls.has(k) ? '#' : ch, x, y, burning, y === st.burnRow)}
+      ${ui.rangeTiles.has(k) && !ui.reach.has(k) ? '<span class="ov range"></span>' : ''}
+      ${ui.reach.has(k) && !burning ? `<span class="ov reach"></span><span class="movecost">${ui.reach.get(k)}</span>` : ''}
+      ${u && ui.targetable.has(u.id) ? '<span class="ov threat"></span>' : ''}
       ${st.smoke.has(k) ? '<span class="smoke"></span>' : ''}
-      ${st.mines.has(k) ? `<span class="terr" style="opacity:.9">${icon('mine', 20, '#ffd94d')}</span>` : ''}
-      ${turret ? `<span class="terr" style="opacity:1">${icon('turret', 32, '#ffb3c8')}</span>` : ''}
+      ${st.mines.has(k) ? `<span class="prop">${icon('mine', 20, '#ffd94d')}</span>` : ''}
+      ${turret ? `<span class="prop">${icon('turret', 34, '#ffb3c8')}</span>` : ''}
       ${u ? unitToken(st, u, ui) : ''}</div>`;
   }
   const init = st.queue.map((id) => {
@@ -108,13 +137,20 @@ export function battleScreen(st, ui) {
     <div class="stat"><b>${st.stats.kills}</b><span>kills</span></div>
     <div class="stat"><b>${st.score}</b><span>score</span></div>
   </div>
-  <div class="initiative"><span class="lbl">TURN ORDER →</span>${init}</div>
+  <div class="initiative"><span class="lbl">TURN ORDER →</span>${init}
+    <span class="campaign"><span class="lbl">CAMPAIGN</span>${MAPS.map((m, i) =>
+      `<i class="${i < st.mapIndex ? 'done' : i === st.mapIndex ? 'now' : ''}" title="${esc(m.name)} — ${esc(m.objectiveText)}">${m.boss ? '★' : i + 1}</i>`).join('<u></u>')}
+      <span class="lbl">${st.mapIndex + 1}/9 MAPS · 12 CLASSES · ${ABILITY_COUNT} ABILITIES</span></span></div>
+  ${(() => { const boss = st.units.find((u) => u.boss && u.hp > 0); return boss ? `
+  <div class="bossbar"><b>★ ${esc(boss.name)}</b>
+    <div class="bosshp"><i style="width:${boss.hp / boss.maxHp * 100}%"></i><span>${boss.hp} / ${boss.maxHp} HP${boss.armor ? ` · armour ${boss.armor}` : ''}${Object.keys(boss.status).length ? ' · ' + Object.keys(boss.status).join(' + ') : ''}</span></div>
+    <small>${esc(boss.blurb || '')}</small></div>` : ''; })()}
   <div class="main">
-    <div class="boardwrap" id="boardwrap"><div class="board" id="board">${tiles}</div>
+    <div class="boardwrap" id="boardwrap"><div class="board" id="board">${tiles}${boardOverlay(ui)}</div>
       ${ui.banner ? `<div class="banner"><div>${esc(ui.banner)}</div></div>` : ''}</div>
     <div class="side">
       ${active ? `<div class="card"><h3>${active.side === 'player' ? 'Your activation' : 'Enemy activation'}</h3>
-        <div class="activeunit"><div class="portrait" style="background:${active.color}33;border-color:${active.color}">${icon(active.icon, 34, active.color)}</div>
+        <div class="activeunit"><div class="portrait stage" style="--c:${active.color}">${figure(active.icon, active.color, active.side, active.boss)}</div>
         <div><div class="nm">${esc(active.name)}</div>
         <div class="sub">HP ${active.hp}/${active.maxHp}${active.shield ? ` · ⛨${active.shield}` : ''} · AP ${'●'.repeat(active.ap)}${'○'.repeat(Math.max(0, 2 - active.ap))} · Move ${active.move} · Aim ${active.aim} · Range ${active.range}</div>
         <div class="sub">${Object.keys(active.status).length ? 'Status: ' + Object.keys(active.status).join(', ') : 'No status effects'}</div></div></div></div>` : ''}
@@ -126,11 +162,11 @@ export function battleScreen(st, ui) {
   </div>
   <div class="squad">${st.units.filter((u) => u.side === 'player').map((u) => `
     <div class="sq ${u.hp <= 0 ? 'down' : ''} ${ui.activeId === u.id ? 'active' : ''}">
-      ${icon(u.icon, 24, u.color)}<div style="flex:1;min-width:0"><b>${esc(u.name)}</b>
+      <span class="sqfig">${figure(u.icon, u.color, u.side)}</span><div style="flex:1;min-width:0"><b>${esc(u.name)}</b>
       <small>${u.hp <= 0 ? 'DOWN — revive or lose them' : `HP ${u.hp}/${u.maxHp} · AP ${u.ap}`}</small>
       <div class="hpbar"><i style="width:${Math.max(0, u.hp / u.maxHp * 100)}%"></i></div></div></div>`).join('')}
   </div>
-  <div class="legend"><span>🌲 forest half cover</span><span>🏛 ruins full cover</span><span>▲ high ground +15 aim</span><span>≈ water exposed</span><span>▦ hatched row ignites at round end</span><span>Click blue tiles to move · click red-ringed foes to shoot</span></div>`;
+  <div class="legend"><span>🌲 forest half cover</span><span>🏛 ruins full cover</span><span>▲ high ground +15 aim</span><span>≈ water exposed</span><span>▦ hatched row ignites at round end</span><span><i class="sw blue"></i>move range</span><span><i class="sw red"></i>weapon range</span><span>Click blue to move · red-ringed foes to shoot</span></div>`;
 }
 export function upgradeScreen(st, choices) {
   return `<div class="screen"><div class="hero"><h1 style="font-size:40px">MAP CLEARED</h1>

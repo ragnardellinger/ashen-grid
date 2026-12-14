@@ -21,7 +21,7 @@ const campaign = { squad: ['vanguard','sharpshooter','pyromancer','medic','storm
 let screen = 'title';
 let st = null;
 const ui = { activeId: null, mode: 'move', reach: new Map(), rangeTiles: new Set(),
-  targetable: new Set(), preview: null, banner: null, busy: false };
+  targetable: new Set(), preview: null, path: null, banner: null, busy: false };
 
 function makeUnit(def, side, x, y) {
   const b = side === 'player'
@@ -33,7 +33,7 @@ function makeUnit(def, side, x, y) {
     move: def.move + b.move, aim: def.aim + b.aim, range: def.range, speed: def.speed,
     dmg: def.dmg + b.dmg, ap: 2, shield: 0, status: {}, cooldowns: {}, overwatch: false,
     abilities: def.abilities || [], ai: def.ai || null, armor: def.armor || 0,
-    boss: !!def.boss, onHitStatus: def.status || null, buffAim: 0, buffDmg: 0, buffDodge: 0, buffTurns: 0, down: false };
+    boss: !!def.boss, blurb: def.blurb || '', onHitStatus: def.status || null, buffAim: 0, buffDmg: 0, buffDodge: 0, buffTurns: 0, down: false };
 }
 function spawnPositions(count, rows) {
   const spots = [];
@@ -80,7 +80,7 @@ function nextActivation() {
   const nextId = st.queue.find((id) => !st.acted.has(id) &&
     st.units.find((u) => u.id === id && u.hp > 0));
   if (nextId === undefined) return endRound();
-  ui.activeId = nextId; ui.mode = 'move'; ui.preview = null;
+  ui.activeId = nextId; ui.mode = 'move'; ui.preview = null; ui.path = null;
   const unit = activeUnit();
   upkeep(st, unit);
   flushFx();
@@ -158,27 +158,35 @@ function pickUpgrades() {
   return rng.shuffle(UPGRADES).slice(0, 3);
 }
 // ---------- interaction ----------
+// Both ranges, always, the way a tactics board should read at a glance:
+// blue = every tile this unit can still walk to (with its movement cost),
+// red ticks = weapon range beyond it, red rings = foes it can hit right now.
 function refreshOverlays() {
   ui.reach = new Map(); ui.rangeTiles = new Set(); ui.targetable = new Set();
   const unit = activeUnit();
-  if (!unit || unit.side !== 'player' || unit.ap < 1) return;
-  if (ui.mode === 'move') ui.reach = reachableTiles(st, unit).cost;
+  if (!unit || unit.side !== 'player' || unit.ap < 1) { ui.path = null; return; }
+  if (!unit.status.root) ui.reach = reachableTiles(st, unit).cost;
   const ability = unit.abilities.find((a) => a.id === ui.mode);
   const range = ability ? (ability.kind === 'melee' || ability.kind === 'execute' ? 1 : unit.range) : unit.range;
-  if (ui.mode === 'attack' || ability) {
-    for (const foe of living(st, 'enemy')) {
-      if (dist(unit, foe) <= range + 3 && hasLineOfSight(st, unit, foe)) {
-        ui.targetable.add(foe.id); ui.rangeTiles.add(key(foe.x, foe.y));
-      }
-    }
-  }
+  for (let y = 0; y < 9; y++) for (let x = 0; x < 12; x++)
+    if (dist(unit, { x, y }) <= range && dist(unit, { x, y }) > 0 && !st.fire.has(key(x, y)))
+      ui.rangeTiles.add(key(x, y));
+  for (const foe of living(st, 'enemy'))
+    if (dist(unit, foe) <= range + 3 && hasLineOfSight(st, unit, foe)) ui.targetable.add(foe.id);
+  if (ui.path && !ui.reach.has(key(ui.path.at(-1).x, ui.path.at(-1).y))) ui.path = null;
+}
+function pathPreview(x, y) {
+  const unit = activeUnit();
+  if (!unit || unit.side !== 'player' || unit.ap < 1 || unit.status.root) { ui.path = null; return; }
+  const reach = reachableTiles(st, unit);
+  ui.path = reach.cost.has(key(x, y)) ? pathTo(reach, x, y) : null;
 }
 function previewFor(target) {
   const unit = activeUnit();
   if (!unit || !target || target.side !== 'enemy') { ui.preview = null; return; }
   const ability = unit.abilities.find((a) => a.id === ui.mode);
   const hc = hitChance(st, unit, target, { aimBonus: ability?.aimBonus, label: ability?.name });
-  ui.preview = { ...hc, targetName: target.name, dmg: ability?.dmg ?? unit.dmg,
+  ui.preview = { ...hc, targetName: target.name, ax: unit.x, ay: unit.y, tx: target.x, ty: target.y, dmg: ability?.dmg ?? unit.dmg,
     critNote: ' · crit on roll ≤10 (×1.5)',
     hint: hc.cover >= 40 ? 'Full cover — flank or use AoE/shove.' :
       hc.cover > 0 ? 'Half cover — a flank denies it.' :
@@ -297,10 +305,12 @@ app.addEventListener('click', (ev) => {
 app.addEventListener('mouseover', (ev) => {
   const el = ev.target.closest('[data-act="tile"]');
   if (!el || screen !== 'battle' || !st) return;
-  const target = unitAt(st, Number(el.dataset.x), Number(el.dataset.y));
-  const before = ui.preview?.targetName;
+  const x = Number(el.dataset.x), y = Number(el.dataset.y);
+  const target = unitAt(st, x, y);
+  const before = JSON.stringify([ui.preview?.targetName, ui.path?.at(-1)]);
   previewFor(target);
-  if ((ui.preview?.targetName || null) !== (before || null)) render();
+  if (target) ui.path = null; else pathPreview(x, y);
+  if (JSON.stringify([ui.preview?.targetName, ui.path?.at(-1)]) !== before) render();
 });
 document.addEventListener('keydown', (ev) => {
   if (ev.key === 'm' || ev.key === 'M') { toggleMute(); return; }
@@ -346,9 +356,12 @@ function stageBattle(mapIndex, round, burnRow, positions, statuses = {}) {
 }
 if (shot === 'roster') { screen = 'roster'; render(); }
 else if (shot === 'battle') {
-  stageBattle(4, 3, 6, { p: [[2,5],[5,5],[8,5],[4,4],[9,5]], e: [[2,2],[5,1],[8,2],[10,3],[3,3],[7,0],[0,0],[11,0]] },
-    { 5: { mark: 2 }, 6: { burn: 2 }, 1: { poison: 1 } });
-  ui.mode = 'attack'; render();
+  // Core Foundry, round 3: cores on their plinths, squad advanced to the
+  // high ground, Sharpshooter aiming at the marked Rust Knight in ruins.
+  stageBattle(4, 3, 6, { p: [[3,5],[5,5],[8,5],[2,5],[9,5]], e: [[3,3],[10,1],[7,4],[8,3],[7,1],[1,3]] },
+    { 7: { mark: 2 }, 8: { burn: 2 }, 1: { poison: 1 } });
+  ui.activeId = st.units.find((u) => u.type === 'sharpshooter').id; ui.mode = 'attack';
+  previewFor(st.units.find((u) => u.type === 'rust-knight')); render();
 }
 else if (shot === 'preview') {
   stageBattle(0, 3, 6, { p: [[5,5],[2,6],[8,6],[4,6],[9,5]], e: [[5,2],[2,2],[8,1],[10,3],[3,3],[7,2]] },
@@ -359,9 +372,11 @@ else if (shot === 'preview') {
   previewFor(foe); render();
 }
 else if (shot === 'boss') {
-  stageBattle(8, 4, 5, { p: [[2,4],[5,5],[8,4],[4,3],[9,5]], e: [[2,1],[8,1],[5,2],[10,2],[3,0],[7,0],[6,1]] },
-    { 6: { mark: 2, burn: 1 } });
-  ui.mode = 'attack'; render();
+  // Heart of the Grid, round 4, three rows already gone: Vanguard plotting
+  // a path through the forest while the Heart burns marked and alight.
+  stageBattle(8, 4, 5, { p: [[3,4],[4,5],[8,4],[2,5],[7,5]], e: [[2,1],[8,1],[10,2],[3,0],[9,0],[9,3],[6,1]] },
+    { 11: { mark: 2, burn: 1 }, 6: { burn: 2 } });
+  ui.mode = 'move'; pathPreview(1, 3); render();
 }
 else render();
 export { CLASSES };
