@@ -1,4 +1,4 @@
-// 9 campaign maps, 12x9. Legend: . plain  F forest(half cover)  R ruins(full cover)
+// 12 campaign maps, 12x9. Legend: . plain  F forest(half cover)  R ruins(full cover)
 // ^ high ground  ~ water(slow)  # wall(blocks sight)  L lava  Z hold zone  X exit  C core
 export const MAP_W = 12, MAP_H = 9;
 export const MAPS = [
@@ -98,7 +98,43 @@ export const MAPS = [
       '....F..F....',
       '............'],
     foes:['chain-wraith','shieldbearer','tar-golem','plague-bearer','ashen-priest'] },
-  { name:'9 · Heart of the Grid', objective:'eliminate', objectiveText:'Kill the HEART OF THE GRID', boss:'boss-heart',
+  { name:'9 · Leviathan Shore', objective:'eliminate', objectiveText:'Beach the ASH LEVIATHAN', boss:'boss-leviathan',
+    grid:[
+      '~~..^..^..~~',
+      '~..R....R..~',
+      '.F..~~~~..F.',
+      '....F..F....',
+      '.R..^..^..R.',
+      '..F.L..L.F..',
+      '.R...FF...R.',
+      '....~~~~....',
+      '............'],
+    foes:['drowned-lancer','glass-wasp','frost-husk','ash-bat','ember-archer'] },
+  { name:'10 · Court of Embers', objective:'eliminate', objectiveText:'Dethrone the QUEEN OF EMBERS', boss:'boss-queen',
+    grid:[
+      '.^..R..R..^.',
+      '.F..F..F..F.',
+      '....####....',
+      '.R..^..^..R.',
+      '..F.L..L.F..',
+      '.F..R..R..F.',
+      '.R...FF...R.',
+      '....F..F....',
+      '............'],
+    foes:['ember-monk','cinder-judge','slag-priestess','storm-herald','glass-wasp'] },
+  { name:'11 · The Last Toll', objective:'hold', objectiveText:'Hold the zone 3 rounds', holdRounds:3,
+    grid:[
+      '..R..ZZ..R..',
+      '.F...ZZ...F.',
+      '....F..F....',
+      '.R..####..R.',
+      '..^..LL..^..',
+      '.F..R..R..F.',
+      '.R...FF...R.',
+      '....~~~~....',
+      '............'],
+    foes:['grave-bell','iron-boar','time-thief','mortar-rat','ash-bat','cinder-judge'] },
+  { name:'12 · Heart of the Grid', objective:'eliminate', objectiveText:'Kill the HEART OF THE GRID', boss:'boss-heart',
     grid:[
       'L...^..^...L',
       '.R..F..F..R.',

@@ -16,22 +16,56 @@ const shot = params.get('shot');
 const app = document.getElementById('app');
 let uid = 1;
 
+// Three difficulties scale the Ashen Host and the score multiplier.
+// Endless Ash replays the twelve maps as escalating waves after (or instead
+// of) the campaign; a relic draft of 1-from-3 out of 18 follows every map
+// cleared, and 12 honours track the run.
+export const DIFFICULTIES = [
+  { id:'ember', name:'Ember', foeHp:-3, foeAim:-8, foeDmg:0, scoreMul:0.8, desc:'Foes -3 HP, -8 aim · score ×0.8' },
+  { id:'veteran', name:'Veteran', foeHp:0, foeAim:-5, foeDmg:0, scoreMul:1, desc:'The intended fire · score ×1' },
+  { id:'inferno', name:'Inferno', foeHp:6, foeAim:2, foeDmg:1, scoreMul:1.5, desc:'Foes +6 HP, +7 aim, +1 dmg · score ×1.5' },
+];
+export const HONOURS = [
+  { id:'first-blood', name:'First Blood', desc:'Win a map', test:(c) => c.mapsCleared >= 1 },
+  { id:'halfway', name:'Halfway Through Fire', desc:'Clear 5 maps in one run', test:(c) => c.mapsCleared >= 5 },
+  { id:'grid-yours', name:'The Grid Is Yours', desc:'Clear all 12 campaign maps', test:(c) => c.campaignCleared },
+  { id:'boss-slayer', name:'Boss Slayer', desc:'Kill a boss', test:(c) => c.bossesKilled >= 1 },
+  { id:'boss-hunter', name:'Boss Hunter', desc:'Kill 3 bosses in one run', test:(c) => c.bossesKilled >= 3 },
+  { id:'centurion', name:'Centurion', desc:'50 kills in one run', test:(c) => c.totalKills >= 50 },
+  { id:'reaper', name:'Ash Reaper', desc:'100 kills in one run', test:(c) => c.totalKills >= 100 },
+  { id:'combo', name:'Combo Artist', desc:'Use 25 abilities in one run', test:(c) => c.totalAbilities >= 25 },
+  { id:'untouched', name:'Untouched', desc:'Clear a map with nobody down', test:(c) => c.flawlessMaps >= 1 },
+  { id:'speedrun', name:'Outran The Fire', desc:'Clear a map by round 4', test:(c) => c.fastMaps >= 1 },
+  { id:'relic-hoard', name:'Relic Hoard', desc:'Hold 5 relics at once', test:(c) => c.relics.length >= 5 },
+  { id:'endless-5', name:'Wave Five', desc:'Clear 5 Endless Ash waves', test:(c) => c.mode === 'endless' && c.mapsCleared >= 5 },
+];
 const campaign = { squad: ['vanguard','sharpshooter','pyromancer','medic','stormcaller'],
-  bonus: { hp: 0, aim: 0, dmg: 0, move: 0 }, injuries: {}, mapIndex: 0, score: 0 };
+  bonus: { hp: 0, aim: 0, dmg: 0, move: 0, shield: 0 }, injuries: {}, mapIndex: 0, score: 0,
+  mode: 'campaign', difficulty: 'veteran', wave: 1, relics: [], honours: [],
+  mapsCleared: 0, bossesKilled: 0, totalKills: 0, totalAbilities: 0,
+  flawlessMaps: 0, fastMaps: 0, campaignCleared: false };
+const difficulty = () => DIFFICULTIES.find((d) => d.id === campaign.difficulty) || DIFFICULTIES[1];
+function awardHonours() {
+  for (const h of HONOURS)
+    if (!campaign.honours.includes(h.id) && h.test(campaign)) campaign.honours.push(h.id);
+}
 let screen = 'title';
 let st = null;
 const ui = { activeId: null, mode: 'move', reach: new Map(), rangeTiles: new Set(),
   targetable: new Set(), preview: null, path: null, banner: null, busy: false };
 
 function makeUnit(def, side, x, y) {
+  const diff = difficulty();
+  const waveScale = campaign.mode === 'endless' ? campaign.wave - 1 : 0;
   const b = side === 'player'
     ? { hp: campaign.bonus.hp + 4, aim: campaign.bonus.aim, dmg: campaign.bonus.dmg, move: campaign.bonus.move }
-    : { hp: 0, aim: -5, dmg: 0, move: 0 };
+    : { hp: diff.foeHp + waveScale * 3, aim: diff.foeAim + Math.min(6, waveScale), dmg: diff.foeDmg + Math.floor(waveScale / 3), move: 0 };
   const injury = side === 'player' ? (campaign.injuries[def.id] || 0) : 0;
   return { id: uid++, type: def.id, name: def.name, icon: def.icon, color: def.color, side, x, y,
     maxHp: Math.max(8, def.hp + b.hp - injury), hp: Math.max(8, def.hp + b.hp - injury),
     move: def.move + b.move, aim: def.aim + b.aim, range: def.range, speed: def.speed,
-    dmg: def.dmg + b.dmg, ap: 2, shield: 0, status: {}, cooldowns: {}, overwatch: false,
+    dmg: Math.max(1, def.dmg + b.dmg), ap: 2, shield: side === 'player' ? campaign.bonus.shield : 0,
+    status: {}, cooldowns: {}, overwatch: false,
     abilities: def.abilities || [], ai: def.ai || null, armor: def.armor || 0,
     boss: !!def.boss, blurb: def.blurb || '', onHitStatus: def.status || null, buffAim: 0, buffDmg: 0, buffDodge: 0, buffTurns: 0, down: false };
 }
@@ -46,6 +80,8 @@ function startMap(mapIndex) {
     smoke: new Map(), mines: new Set(), turrets: [], walls: new Set(), round: 1,
     burnRow: 8, queue: [], acted: new Set(), log: [], events: [], spawnQueue: [],
     holdCount: 0, score: campaign.score, stats: { kills: 0, abilitiesUsed: 0 },
+    mode: campaign.mode, wave: campaign.wave, difficulty: difficulty().name,
+    relics: [...campaign.relics], honours: [...campaign.honours],
     rng: makeRng(seed * 1000 + mapIndex * 77 + campaign.score), over: false, lastPlayerAbility: null };
   const pSpots = spawnPositions(campaign.squad.length, [7, 8, 6]);
   campaign.squad.forEach((id, i) => st.units.push(makeUnit(classById(id), 'player', pSpots[i].x, pSpots[i].y)));
@@ -132,19 +168,31 @@ function checkEnd() {
   else if (!foes.length && st.map.objective === 'eliminate') won = true;
   if (won === null) return false;
   st.over = true;
-  st.score += won ? 500 + Math.max(0, st.burnRow) * 50 + players.length * 100 : 0;
+  st.score += won ? Math.round((500 + Math.max(0, st.burnRow) * 50 + players.length * 100) * difficulty().scoreMul) : 0;
   campaign.score = st.score;
+  campaign.totalKills += st.stats.kills;
+  campaign.totalAbilities += st.stats.abilitiesUsed;
+  if (boss && boss.hp <= 0) campaign.bossesKilled++;
+  if (won) {
+    campaign.mapsCleared++;
+    if (players.length === campaign.squad.length) campaign.flawlessMaps++;
+    if (st.round <= 4) campaign.fastMaps++;
+    if (campaign.mode === 'campaign' && st.mapIndex === MAPS.length - 1) campaign.campaignCleared = true;
+  }
+  awardHonours();
+  st.relics = [...campaign.relics]; st.honours = [...campaign.honours];
   for (const u of st.units.filter((u) => u.side === 'player' && u.hp <= 0))
     campaign.injuries[u.type] = (campaign.injuries[u.type] || 0) + 4;
   sfx(won ? 'win' : 'lose');
-  if (won && st.mapIndex < MAPS.length - 1) {
+  if (won && (campaign.mode === 'endless' || st.mapIndex < MAPS.length - 1)) {
     screen = 'upgrade';
     ui.upgradeChoices = pickUpgrades();
   } else screen = 'end';
-  ui.won = won; ui.campaignDone = won && st.mapIndex === MAPS.length - 1;
+  ui.won = won; ui.campaignDone = won && campaign.mode === 'campaign' && st.mapIndex === MAPS.length - 1;
   render();
   return true;
 }
+// The 18-relic draft pool: one is offered 1-from-3 after every map cleared.
 const UPGRADES = [
   { name:'Ashen Plating', icon:'shield', desc:'Whole squad +5 max HP.', apply:() => campaign.bonus.hp += 5 },
   { name:'Deadeye Drills', icon:'crosshair', desc:'Whole squad +6 aim.', apply:() => campaign.bonus.aim += 6 },
@@ -152,10 +200,24 @@ const UPGRADES = [
   { name:'Swift Boots', icon:'bolt', desc:'Whole squad +1 movement — outrun the fire.', apply:() => campaign.bonus.move += 1 },
   { name:'Field Hospital', icon:'cross', desc:'Heal injuries: clear all permadeath-lite wounds.', apply:() => campaign.injuries = {} },
   { name:'Second Wind', icon:'leaf', desc:'+3 max HP and +3 aim for everyone.', apply:() => { campaign.bonus.hp += 3; campaign.bonus.aim += 3; } },
+  { name:'Aegis Heart', icon:'shield', desc:'Everyone starts each map with +6 shield.', apply:() => campaign.bonus.shield += 6 },
+  { name:'Glass Cannon Sigil', icon:'blade', desc:'+3 damage, but the squad is fragile: -2 max HP.', apply:() => { campaign.bonus.dmg += 3; campaign.bonus.hp -= 2; } },
+  { name:'Hawkeye Lens', icon:'eye', desc:'Whole squad +10 aim. Marks become executions.', apply:() => campaign.bonus.aim += 10 },
+  { name:'Ironhide Banner', icon:'spear', desc:'+8 max HP and +3 starting shield for everyone.', apply:() => { campaign.bonus.hp += 8; campaign.bonus.shield += 3; } },
+  { name:'Cinder Striders', icon:'ghost', desc:'+1 movement and +4 aim — flank everything.', apply:() => { campaign.bonus.move += 1; campaign.bonus.aim += 4; } },
+  { name:'War Drums', icon:'bolt', desc:'+1 damage and +1 movement for the whole squad.', apply:() => { campaign.bonus.dmg += 1; campaign.bonus.move += 1; } },
+  { name:'Phoenix Feather', icon:'flame', desc:'Clear all injuries and gain +4 max HP.', apply:() => { campaign.injuries = {}; campaign.bonus.hp += 4; } },
+  { name:'Sniper Doctrine', icon:'crosshair', desc:'+8 aim and +1 damage. Cover stops mattering.', apply:() => { campaign.bonus.aim += 8; campaign.bonus.dmg += 1; } },
+  { name:'Bulwark Oath', icon:'mountain', desc:'+10 starting shield, -1 movement. Hold the row.', apply:() => { campaign.bonus.shield += 10; campaign.bonus.move -= 1; } },
+  { name:'Emberheart Charm', icon:'cross', desc:'+6 max HP and clear half the squad injuries.', apply:() => { campaign.bonus.hp += 6; for (const k of Object.keys(campaign.injuries)) campaign.injuries[k] = Math.floor(campaign.injuries[k] / 2); } },
+  { name:'Storm Standard', icon:'gear', desc:'+2 damage and +4 aim for everyone.', apply:() => { campaign.bonus.dmg += 2; campaign.bonus.aim += 4; } },
+  { name:'Last Row Prayer', icon:'leaf', desc:'+4 max HP, +4 aim, +4 starting shield.', apply:() => { campaign.bonus.hp += 4; campaign.bonus.aim += 4; campaign.bonus.shield += 4; } },
 ];
+export const RELIC_COUNT = UPGRADES.length;
 function pickUpgrades() {
-  const rng = makeRng(seed + st.mapIndex * 31 + st.score);
-  return rng.shuffle(UPGRADES).slice(0, 3);
+  const rng = makeRng(seed + st.mapIndex * 31 + campaign.wave * 101 + st.score);
+  const fresh = UPGRADES.filter((u) => !campaign.relics.includes(u.name));
+  return rng.shuffle(fresh.length >= 3 ? fresh : UPGRADES).slice(0, 3);
 }
 // ---------- interaction ----------
 // Both ranges, always, the way a tactics board should read at a glance:
@@ -186,7 +248,11 @@ function previewFor(target) {
   if (!unit || !target || target.side !== 'enemy') { ui.preview = null; return; }
   const ability = unit.abilities.find((a) => a.id === ui.mode);
   const hc = hitChance(st, unit, target, { aimBonus: ability?.aimBonus, label: ability?.name });
-  ui.preview = { ...hc, targetName: target.name, ax: unit.x, ay: unit.y, tx: target.x, ty: target.y, dmg: ability?.dmg ?? unit.dmg,
+  const counter = hitChance(st, target, unit, {});
+  const counterNote = target.hp - (ability?.dmg ?? unit.dmg) <= 0
+    ? 'Kill shot — no counter-fire if it lands.'
+    : `Counter forecast: ${target.name} replies at ${counter.chance}% for ${target.dmg} dmg${target.status.mark ? ' (marked: your detonate may end it first)' : ''}.`;
+  ui.preview = { ...hc, counterNote, targetName: target.name, ax: unit.x, ay: unit.y, tx: target.x, ty: target.y, dmg: ability?.dmg ?? unit.dmg,
     critNote: ' · crit on roll ≤10 (×1.5)',
     hint: hc.cover >= 40 ? 'Full cover — flank or use AoE/shove.' :
       hc.cover > 0 ? 'Half cover — a flank denies it.' :
@@ -267,18 +333,28 @@ function flushFx() {
   }
 }
 function render() {
-  if (screen === 'title') app.innerHTML = titleScreen();
-  else if (screen === 'roster') app.innerHTML = rosterScreen(campaign.squad);
+  if (screen === 'title') app.innerHTML = titleScreen(campaign, DIFFICULTIES, HONOURS);
+  else if (screen === 'roster') app.innerHTML = rosterScreen(campaign.squad, campaign);
   else if (screen === 'battle') { refreshOverlays(); app.innerHTML = battleScreen(st, ui); }
-  else if (screen === 'upgrade') app.innerHTML = upgradeScreen(st, ui.upgradeChoices);
-  else if (screen === 'end') app.innerHTML = endScreen(st, ui.won, ui.campaignDone);
+  else if (screen === 'upgrade') app.innerHTML = upgradeScreen(st, ui.upgradeChoices, campaign, HONOURS);
+  else if (screen === 'end') app.innerHTML = endScreen(st, ui.won, ui.campaignDone, campaign, HONOURS);
+}
+function resetRun(mode) {
+  screen = 'roster'; campaign.mode = mode; campaign.mapIndex = 0; campaign.wave = 1;
+  campaign.score = 0; campaign.bonus = { hp:0, aim:0, dmg:0, move:0, shield:0 };
+  campaign.injuries = {}; campaign.relics = []; campaign.honours = [];
+  campaign.mapsCleared = 0; campaign.bossesKilled = 0; campaign.totalKills = 0;
+  campaign.totalAbilities = 0; campaign.flawlessMaps = 0; campaign.fastMaps = 0;
+  campaign.campaignCleared = false; render();
 }
 app.addEventListener('click', (ev) => {
   const el = ev.target.closest('[data-act]');
   if (!el) return;
   const act = el.dataset.act;
   sfx('click');
-  if (act === 'to-roster') { screen = 'roster'; campaign.mapIndex = 0; campaign.score = 0; campaign.bonus = {hp:0,aim:0,dmg:0,move:0}; campaign.injuries = {}; render(); }
+  if (act === 'to-roster') resetRun(el.dataset.mode === 'endless' ? 'endless' : 'campaign');
+  else if (act === 'difficulty') { campaign.difficulty = el.dataset.id; render(); }
+  else if (act === 'to-title') { screen = 'title'; render(); }
   else if (act === 'pick') {
     const id = el.dataset.id;
     campaign.squad = campaign.squad.includes(id) ? campaign.squad.filter((s) => s !== id)
@@ -297,8 +373,12 @@ app.addEventListener('click', (ev) => {
   }
   else if (act === 'end-activation') { const u = activeUnit(); if (u) { u.ap = 0; st.acted.add(u.id); nextActivation(); } }
   else if (act === 'upgrade') {
-    ui.upgradeChoices[Number(el.dataset.id)].apply();
-    campaign.mapIndex = st.mapIndex + 1;
+    const relic = ui.upgradeChoices[Number(el.dataset.id)];
+    relic.apply(); campaign.relics.push(relic.name); awardHonours();
+    if (campaign.mode === 'endless') {
+      campaign.wave++;
+      campaign.mapIndex = (st.mapIndex + 1) % MAPS.length;
+    } else campaign.mapIndex = st.mapIndex + 1;
     startMap(campaign.mapIndex);
   }
 });
@@ -374,9 +454,22 @@ else if (shot === 'preview') {
 else if (shot === 'boss') {
   // Heart of the Grid, round 4, three rows already gone: Vanguard plotting
   // a path through the forest while the Heart burns marked and alight.
-  stageBattle(8, 4, 5, { p: [[3,4],[4,5],[8,4],[2,5],[7,5]], e: [[2,1],[8,1],[10,2],[3,0],[9,0],[9,3],[6,1]] },
+  stageBattle(11, 4, 5, { p: [[3,4],[4,5],[8,4],[2,5],[7,5]], e: [[2,1],[8,1],[10,2],[3,0],[9,0],[9,3],[6,1]] },
     { 11: { mark: 2, burn: 1 }, 6: { burn: 2 } });
   ui.mode = 'move'; pathPreview(1, 3); render();
+}
+else if (shot === 'relics') {
+  // Mid-campaign relic draft: two relics already held, honours earned from
+  // the run totals, three fresh choices from the 18-relic pool.
+  campaign.relics = ['Ashen Plating', 'Deadeye Drills'];
+  campaign.bonus.hp += 5; campaign.bonus.aim += 6;
+  campaign.mapsCleared = 2; campaign.bossesKilled = 1; campaign.totalKills = 23;
+  campaign.totalAbilities = 14; campaign.flawlessMaps = 1; campaign.score = 2480;
+  awardHonours();
+  stageBattle(1, 4, 5, { p: [[3,5],[5,5],[8,5],[2,5],[9,5]], e: [[3,3],[10,1],[7,4]] });
+  st.score = campaign.score; st.stats.kills = 9; st.stats.abilitiesUsed = 6;
+  ui.upgradeChoices = pickUpgrades();
+  screen = 'upgrade'; render();
 }
 else render();
 export { CLASSES };

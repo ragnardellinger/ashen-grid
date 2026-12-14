@@ -52,6 +52,15 @@ const P = {
   zone:'M12 3l3 6 6 1-4.5 4 1.5 7-6-3.5L6 21l1.5-7L3 10l6-1z',
   turret:'M9 21v-6H5l3-5h8l3 5h-4v6zM12 10V4M9 4h6',
   mine:'M12 9a5 5 0 100 10 5 5 0 000-10zM12 4v3M6 7l2 2M18 7l-2 2',
+  sun:'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2',
+  anchor:'M12 3v15M7 8h10M5 14c0 4 3 7 7 7s7-3 7-7M5 14l-2 3M5 14l3 1M19 14l2 3M19 14l-3 1M12 3a2 2 0 100 .01',
+  mortar:'M7 21l5-9M17 21l-5-9M12 12V5M8 5h8M12 5l4-3M5 21h14',
+  hourglass:'M7 3h10M7 21h10M8 3c0 6 8 6 8 9s-8 3-8 9M16 3c0 6-8 6-8 9s8 3 8 9',
+  wasp:'M12 8a4 5 0 100 10 4 5 0 000-10zM8 9C4 6 3 3 4 2c3 0 5 2 6 4M16 9c4-3 5-6 4-7-3 0-5 2-6 4M12 18v4M9 12h6M9 15h6',
+  gavel:'M13 4l7 7M10 7l7 7M8 5l4-4 7 7-4 4zM5 15l-3 3M3 21h9',
+  bat:'M12 9c-3-4-7-5-10-4 2 2 2 4 1 6 3-1 5 0 6 2 1-2 3-3 6-2-1-2-1-4 1-6-3-1-7 0-10 4zM12 13v5M9 21l3-3 3 3',
+  boar:'M4 15c0-5 5-8 11-8l5 3-2 3c1 3-1 5-4 5H8c-2 0-4-1-4-3zM17 12h.01M8 21v-3M15 21v-3',
+  bell:'M12 3a6 7 0 016 7c0 4 2 6 2 6H4s2-2 2-6a6 7 0 016-7zM10 20a2 2 0 004 0M12 3V2',
 };
 export function icon(name, size = 20, color = 'currentColor') {
   const d = P[name] || P.eye;
@@ -88,7 +97,8 @@ const HEAD = { shield:'helm', helm:'helm', tower:'helm', fist:'horns', golem:'ho
   crown:'crown', saint:'halo', zealot:'halo', leaf:'antlers', skull:'skull', frost:'ice',
   mask:'mask', ghost:'mask', void:'mask', priest:'mitre', sister:'mitre', choir:'mitre',
   gear:'goggles', bomb:'goggles', flame:'flamehair', imp:'horns', magma:'flamehair',
-  crosshair:'hat', scope:'hat', shovel:'hat', plague:'skull', fang:'skull', mountain:'horns' };
+  crosshair:'hat', scope:'hat', shovel:'hat', plague:'skull', fang:'skull', mountain:'horns',
+  sun:'halo', anchor:'hat', mortar:'goggles', hourglass:'mask', gavel:'helm', bell:'mitre' };
 function weapon(icon, c) {
   const steel = '#cfd8e2', dark = '#2c2019', wood = '#6a4a2c';
   const staff = (top) => `<rect x="51" y="12" width="3" height="56" rx="1.5" fill="${wood}"/>${top}`;
@@ -109,6 +119,14 @@ function weapon(icon, c) {
     case 'shovel': return `<path d="M50 66L38 24" stroke="${wood}" stroke-width="3.6"/><path d="M31 8l13 5-4 14-12-5z" fill="#8a97a5"/>`;
     case 'fang': case 'plague': return `<circle cx="53" cy="42" r="9" fill="#3f5a26" stroke="${c}" stroke-width="2"/><rect x="50" y="28" width="6" height="7" fill="${wood}"/><circle cx="50" cy="40" r="2.4" fill="#b8ff7d"/><circle cx="56" cy="46" r="1.8" fill="#b8ff7d"/>`;
     case 'frost': return staff(`<path d="M52.5 0v22M43 5l19 12M62 5L43 17" stroke="#bdeaff" stroke-width="2.6" stroke-linecap="round"/>`);
+    case 'sun': return staff(`<circle cx="52.5" cy="11" r="8" fill="#ffe066" stroke="#ff9a2a" stroke-width="2.4"/><path d="M52.5 0v-4M41 11h-5M64 11h5M44.5 3l-4-4M60.5 3l4-4" stroke="#ffd94d" stroke-width="2.6" stroke-linecap="round"/>`);
+    case 'anchor': return `<path d="M52 8v44M40 20h24M36 40c0 12 7 20 16 20s16-8 16-20M36 40l-6 8M36 40l8 3M68 40l6 8M68 40l-8 3" fill="none" stroke="#8a97a5" stroke-width="4" stroke-linecap="round"/><circle cx="52" cy="8" r="5" fill="none" stroke="${c}" stroke-width="3"/>`;
+    case 'mortar': return `<path d="M38 62l14-30M66 62L52 32" stroke="${dark}" stroke-width="5" stroke-linecap="round"/><rect x="44" y="14" width="16" height="26" rx="6" fill="#4a3a30" stroke="${c}" stroke-width="2.4" transform="rotate(18 52 27)"/><circle cx="58" cy="10" r="6" fill="#2c2019" stroke="#ffd94d" stroke-width="2"/>`;
+    case 'hourglass': return staff(`<path d="M43 0h19M43 22h19M46 0c0 8 13 8 13 11S46 14 46 22M59 0c0 8-13 8-13 11s13 3 13 11" fill="none" stroke="${c}" stroke-width="2.6"/><path d="M48 17h9l-4.5-4z" fill="#ffd94d"/>`);
+    case 'gavel': return `<path d="M38 58L58 26" stroke="${wood}" stroke-width="5" stroke-linecap="round"/><rect x="42" y="8" width="24" height="13" rx="3" fill="#6a4a2c" stroke="${c}" stroke-width="2.2" transform="rotate(38 54 14)"/>`;
+    case 'bell': return staff(`<path d="M52.5 0a9 10 0 019 10c0 6 3 8 3 8h-24s3-2 3-8a9 10 0 019-10z" fill="#e8dcc8" stroke="${c}" stroke-width="2"/><circle cx="52.5" cy="22" r="3.4" fill="#f2b04e"/>`);
+    case 'wasp': case 'bat': return `<path d="M20 30C8 22 3 12 4 4c10 1 17 7 20 15M44 30c12-8 17-18 16-26-10 1-17 7-20 15" fill="${c}" opacity=".8"/>`;
+    case 'boar': return `<path d="M14 48l-8 10M50 48l8 10" stroke="#e8dcc8" stroke-width="4" stroke-linecap="round"/>`;
     default: return `<path d="M49 48L61 20l2.4 1.6L54 52z" fill="${steel}"/><path d="M45 45h10" stroke="${c}" stroke-width="3" stroke-linecap="round"/>`;
   }
 }
@@ -121,6 +139,18 @@ function beast(icon, c, team) {
     <circle cx="55" cy="44" r="2.2" fill="#ffd94d"/><path d="M60 50l6 2-6 3z" fill="#2c2019"/>
     <path d="M57 53l2 5 2.4-4.6M18 62v8M27 62v8M42 62v8M50 62v8" stroke="#e8dcc8" stroke-width="3" stroke-linecap="round"/>
     ${icon === 'hound' ? '<path d="M16 46c-2-8 3-10 4-16 3 4 5 5 8 5-1-4 0-6 2-8 3 6 8 8 7 15-7-3-14-2-21 4z" fill="#ff6a2a"/><path d="M24 42c0-5 3-6 4-10 2 3 6 5 6 10-3-2-7-2-10 0z" fill="#ffd94d"/>' : '<circle cx="47" cy="34" r="5" fill="#e8b8a8"/>'}`;
+  if (icon === 'wasp' || icon === 'bat') return `
+    <path d="M26 34C14 26 6 16 5 4c12 1 20 8 24 18M38 34c12-8 20-18 21-30-12 1-20 8-24 18" fill="${c}" opacity=".65"/>
+    <ellipse cx="32" cy="46" rx="13" ry="19" fill="${c}"/><path d="M21 40h22M20 50h24M23 60h18" stroke="#241812" stroke-width="4"/>
+    <circle cx="32" cy="24" r="10" fill="${c}"/><circle cx="28" cy="23" r="2.4" fill="#ffd94d"/><circle cx="36" cy="23" r="2.4" fill="#ffd94d"/>
+    <path d="M32 65l-4 10h8z" fill="#e8dcc8"/><path d="M22 52l-9 8M42 52l9 8" stroke="#241812" stroke-width="3.4" stroke-linecap="round"/>`;
+  if (icon === 'boar') return `
+    <path d="M8 60c-2-16 10-26 28-26l16 6-4 8c2 7-3 12-11 12z" fill="${c}"/>
+    <path d="M8 60c-2-16 10-26 28-26l6 2c-14 2-24 10-26 24z" fill="#000" opacity=".3"/>
+    <circle cx="46" cy="45" r="2.4" fill="#ffd94d"/><ellipse cx="55" cy="53" rx="6" ry="5" fill="#d8a8a8"/>
+    <path d="M48 58l-3 9M56 58l5 7" stroke="#fff3d8" stroke-width="4" stroke-linecap="round"/>
+    <path d="M18 38l4-10 6 8M30 35l5-9 5 8" fill="#5b6672"/>
+    <path d="M18 60v10M30 60v10M42 60v10" stroke="#3a2f26" stroke-width="5" stroke-linecap="round"/>`;
   if (icon === 'serpent') return `
     <ellipse cx="32" cy="66" rx="24" ry="7" fill="#7a2a12"/><ellipse cx="32" cy="60" rx="18" ry="6.4" fill="${c}"/>
     <path d="M38 60c10-8 4-16 8-24 3-6 2-12-3-16l-9 4c4 4 4 8 1 13-4 7-2 15 3 23z" fill="${c}"/>

@@ -1,4 +1,4 @@
-// The 12 playable classes of ASHEN GRID, three abilities each: 36 abilities.
+// The 18 playable classes of ASHEN GRID, three abilities each: 54 abilities.
 // Ability kinds are resolved by combat.js resolveAbility().
 export const CLASSES = [
   { id:'vanguard', name:'Vanguard', icon:'shield', color:'#f2b04e', hp:26, move:5, aim:72, range:5, speed:6, dmg:6,
@@ -73,6 +73,42 @@ export const CLASSES = [
       {id:'l1',name:'Impaling Charge',kind:'charge',dmg:9,cd:2,desc:'Charge in a line, 9 + push 1.'},
       {id:'l2',name:'Pinning Spear',kind:'shot',dmg:6,status:'root',chance:70,cd:2,desc:'Shot 6, 70% root.'},
       {id:'l3',name:'Rally Banner',kind:'buffAll',stat:'aim',amount:15,dur:2,radius:3,cd:3,desc:'Allies in 3: +15 aim, 2 rounds.'}]},
+  { id:'sun-herald', name:'Sun Herald', icon:'sun', color:'#ffe066', hp:18, move:5, aim:76, range:7, speed:7, dmg:6,
+    blurb:'Dawn made into a weapon. Marks burn brighter under her banner.',
+    abilities:[
+      {id:'u1',name:'Dawnbrand',kind:'shot',dmg:7,status:'burn',cd:1,desc:'Shot 7 + burn.'},
+      {id:'u2',name:'Solar Mark',kind:'mark',cd:1,desc:'Mark: +20 aim vs it, detonate +6.'},
+      {id:'u3',name:'Noonfall',kind:'aoe',dmg:7,radius:1,status:'stun',chance:40,cd:3,desc:'7 dmg, 40% stun, 3x3.'}]},
+  { id:'frost-oracle', name:'Frost Oracle', icon:'frost', color:'#bdeaff', hp:16, move:4, aim:79, range:8, speed:6, dmg:6,
+    blurb:'Sees the row that burns next — and freezes the one you stand on.',
+    abilities:[
+      {id:'f1',name:'Rime Lance',kind:'shot',dmg:6,status:'root',chance:60,cd:1,desc:'Shot 6, 60% root.'},
+      {id:'f2',name:'Whiteout',kind:'smoke',radius:1,cd:2,desc:'Blizzard: -35 aim into the cloud.'},
+      {id:'f3',name:'Shatter',kind:'execute',dmg:5,bonus:11,cd:3,desc:'+11 dmg vs targets under half HP.'}]},
+  { id:'tidecaller', name:'Tidecaller', icon:'anchor', color:'#4dd8ff', hp:19, move:5, aim:74, range:6, speed:6, dmg:6,
+    blurb:'Drags the Ashen Host into black water, then into the fire.',
+    abilities:[
+      {id:'a1',name:'Riptide Shove',kind:'push',dmg:4,dist:2,radius:1,cd:2,desc:'Push foes 2 tiles. Into fire? Yes.'},
+      {id:'a2',name:'Drowning Hex',kind:'debuff',stat:'aim',amount:-20,dur:2,cd:1,desc:'Target -20 aim, 2 rounds.'},
+      {id:'a3',name:'Tidal Aegis',kind:'shieldAll',amount:6,radius:2,cd:3,desc:'+6 shield to allies in 2.'}]},
+  { id:'mortar-captain', name:'Mortar Captain', icon:'mortar', color:'#ffcf5c', hp:17, move:3, aim:71, range:9, speed:4, dmg:7,
+    blurb:'Indirect fire over every wall the grid can raise.',
+    abilities:[
+      {id:'o1',name:'Arc Shell',kind:'aoe',dmg:6,radius:1,cd:2,desc:'6 dmg, 3x3, over cover.'},
+      {id:'o2',name:'Spotter Mark',kind:'mark',cd:1,desc:'Mark: +20 aim vs it, detonate +6.'},
+      {id:'o3',name:'Cluster Barrage',kind:'aoe',dmg:9,radius:1,status:'burn',cd:4,desc:'9 dmg + burn, 3x3.'}]},
+  { id:'beastmaster', name:'Beastmaster', icon:'hound', color:'#ff9a5c', hp:20, move:6, aim:75, range:4, speed:9, dmg:7,
+    blurb:'Her pyre-hounds hunt what the fire flushes out.',
+    abilities:[
+      {id:'b1',name:'Sic Em',kind:'lunge',dmg:9,cd:1,desc:'Dash 3 and strike for 9.'},
+      {id:'b2',name:'Hamstring',kind:'shot',dmg:5,status:'root',chance:80,cd:2,desc:'Shot 5, 80% root.'},
+      {id:'b3',name:'Pack Howl',kind:'buffAll',stat:'aim',amount:12,dur:2,radius:3,cd:3,desc:'Allies in 3: +12 aim, 2 rounds.'}]},
+  { id:'chronomancer', name:'Chronomancer', icon:'hourglass', color:'#d8b4ff', hp:15, move:5, aim:80, range:7, speed:10, dmg:5,
+    blurb:'Buys seconds from the burning rows and spends them on kills.',
+    abilities:[
+      {id:'c1',name:'Time Spike',kind:'shot',dmg:6,status:'stun',chance:35,cd:1,desc:'Shot 6, 35% stun.'},
+      {id:'c2',name:'Stasis Hex',kind:'root',cd:2,desc:'Root: target cannot move next turn.'},
+      {id:'c3',name:'Borrowed Hour',kind:'buff',stat:'dmg',amount:4,dur:2,target:'ally',cd:3,desc:'Ally +4 damage, 2 rounds.'}]},
 ];
 export const classById = (id) => CLASSES.find((c) => c.id === id);
 export const ABILITY_COUNT = CLASSES.reduce((n, c) => n + c.abilities.length, 0);

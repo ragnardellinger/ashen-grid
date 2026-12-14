@@ -1,4 +1,4 @@
-// 24 enemy types + 6 bosses of the Ashen Host. ai: how ai.js drives them.
+// 36 enemy types + 8 bosses of the Ashen Host. ai: how ai.js drives them.
 export const ENEMIES = [
   {id:'cinder-rat',name:'Cinder Rat',icon:'rat',color:'#c98a5a',hp:8,move:6,aim:60,range:1,speed:9,dmg:4,ai:'swarm'},
   {id:'ash-husk',name:'Ash Husk',icon:'skull',color:'#b8b0a4',hp:12,move:4,aim:62,range:1,speed:5,dmg:5,ai:'advance'},
@@ -24,6 +24,18 @@ export const ENEMIES = [
   {id:'magma-spawn',name:'Magma Spawn',icon:'magma',color:'#ff5a2a',hp:16,move:4,aim:69,range:3,speed:6,dmg:6,ai:'caster',status:'burn'},
   {id:'banner-wraith',name:'Banner Wraith',icon:'banner',color:'#d8d0ff',hp:14,move:4,aim:68,range:5,speed:6,dmg:4,ai:'buffer'},
   {id:'ashen-priest',name:'Ashen Priest',icon:'priest',color:'#e8dcc8',hp:13,move:4,aim:70,range:6,speed:5,dmg:4,ai:'healer'},
+  {id:'glass-wasp',name:'Glass Wasp',icon:'wasp',color:'#ffe066',hp:8,move:7,aim:74,range:3,speed:10,dmg:5,ai:'flank'},
+  {id:'ember-monk',name:'Ember Monk',icon:'sun',color:'#ffb02e',hp:15,move:5,aim:73,range:2,speed:8,dmg:7,ai:'advance',status:'burn'},
+  {id:'drowned-lancer',name:'Drowned Lancer',icon:'anchor',color:'#4dd8ff',hp:18,move:5,aim:72,range:3,speed:7,dmg:7,ai:'advance'},
+  {id:'frost-husk',name:'Frost Husk',icon:'frost',color:'#bdeaff',hp:14,move:4,aim:68,range:5,speed:5,dmg:5,ai:'caster',status:'root'},
+  {id:'mortar-rat',name:'Mortar Rat',icon:'mortar',color:'#d8b84a',hp:10,move:4,aim:65,range:8,speed:5,dmg:6,ai:'aoe'},
+  {id:'time-thief',name:'Time Thief',icon:'hourglass',color:'#d8b4ff',hp:13,move:6,aim:78,range:4,speed:10,dmg:6,ai:'flank'},
+  {id:'cinder-judge',name:'Cinder Judge',icon:'gavel',color:'#ff8a3c',hp:21,move:4,aim:74,range:5,speed:6,dmg:8,ai:'caster',status:'stun'},
+  {id:'ash-bat',name:'Ash Bat',icon:'bat',color:'#9a8aff',hp:9,move:7,aim:71,range:2,speed:10,dmg:5,ai:'swarm'},
+  {id:'slag-priestess',name:'Slag Priestess',icon:'priest',color:'#ff9a5c',hp:14,move:4,aim:72,range:7,speed:6,dmg:5,ai:'healer'},
+  {id:'iron-boar',name:'Iron Boar',icon:'boar',color:'#a8a8b8',hp:24,move:5,aim:66,range:1,speed:7,dmg:9,ai:'advance',armor:2},
+  {id:'storm-herald',name:'Storm Herald',icon:'bolt',color:'#7fd4ff',hp:13,move:4,aim:76,range:7,speed:7,dmg:6,ai:'chain'},
+  {id:'grave-bell',name:'Grave Bell',icon:'bell',color:'#e8dcc8',hp:17,move:3,aim:69,range:6,speed:4,dmg:6,ai:'debuff'},
 ];
 export const BOSSES = [
   {id:'boss-kiln',name:'THE KILN KING',icon:'crown',color:'#ff8a3c',hp:64,move:3,aim:74,range:6,speed:5,dmg:9,ai:'boss',boss:true,
@@ -36,6 +48,10 @@ export const BOSSES = [
    blurb:'Leaves a burning trail wherever it coils.'},
   {id:'boss-mirror',name:'THE MIRROR SAINT',icon:'saint',color:'#ffd94d',hp:60,move:6,aim:84,range:7,speed:9,dmg:9,ai:'boss',boss:true,
    blurb:'Copies your last ability. Choose wisely.'},
+  {id:'boss-leviathan',name:'ASH LEVIATHAN',icon:'serpent',color:'#4dd8ff',hp:88,move:5,aim:77,range:5,speed:8,dmg:10,ai:'boss',boss:true,
+   blurb:'It swims through black water and leaves the shore burning.'},
+  {id:'boss-queen',name:'QUEEN OF EMBERS',icon:'crown',color:'#ffe066',hp:76,move:4,aim:82,range:8,speed:8,dmg:10,ai:'boss',boss:true,
+   blurb:'Every marked soldier is a candle she intends to light.'},
   {id:'boss-heart',name:'HEART OF THE GRID',icon:'heart',color:'#ff3c5a',hp:110,move:3,aim:80,range:9,speed:6,dmg:11,ai:'boss',boss:true,armor:2,
    blurb:'The board itself. It burns from both ends now.'},
 ];
