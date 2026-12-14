@@ -176,3 +176,30 @@ button{font:inherit;cursor:pointer}
 .cls ul{font-size:12.4px;line-height:1.48}.cls ul b{font-size:12.4px}
 .cls .blurb{font-size:12px}.cls .stats{font-size:11.6px}.cls b{font-size:17px}
 .activeunit .portrait .fig{width:58px;height:auto;flex:none;z-index:1}
+/* v3 rescue: brighter board, larger units, 18-class roster in one frame */
+:root{--bg:#1d130e;--panel:#2e1e16;--panel2:#3d281b;--line:#8a5a34;--dim:#e0bc92}
+html,body{background:radial-gradient(1200px 720px at 50% -10%,#7a3a16,#241610 62%,#170e0a)}
+.boardwrap{background:radial-gradient(760px 460px at 50% 110%,#8a3408,#2e1a10 68%);box-shadow:inset 0 0 50px #0008,0 0 24px #ff6a2a33}
+.tile .ground{filter:brightness(1.38) saturate(1.25)}
+.tile .prop{filter:drop-shadow(0 2px 2px #000) brightness(1.15)}
+.unit{inset:-6% 2%}
+.unit .fig{height:112%}
+.side{width:318px}
+.rostergrid{grid-template-columns:repeat(6,1fr);gap:6px}
+.cls{gap:6px;padding:6px}
+.cls .stage{width:52px}
+.cls .stage .fig{width:56px;margin-bottom:2px}
+.cls b{font-size:13.5px}
+.cls .stats{font-size:9.6px;line-height:1.35}
+.cls .blurb{font-size:10px;line-height:1.3}
+.cls ul{font-size:10.3px;line-height:1.34;margin-top:3px}
+.cls ul b{font-size:10.3px}
+.stageghost{display:none}
+.heroline{height:112px}
+.board{width:min(100%,calc((100vh - 262px)*1.333))}
+.campaign i{width:16px;height:16px;font-size:8.5px}
+.campaign u{width:4px}
+.initiative .lbl{font-size:9px}
+.init{width:36px;height:36px}
+.card.log{font-size:11.5px;line-height:1.35}
+.preview .chance{font-size:34px}
